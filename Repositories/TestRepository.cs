@@ -64,6 +64,7 @@ namespace Ces_Platform_Server_Side.Repositories
                             TeacherName = t.Teacher.Name,
                             Date = t.Date,
                             Kind = t.Kind,
+                            FileUrl = t.FileUrl,
                           })
                           .ToListAsync(ct);
          

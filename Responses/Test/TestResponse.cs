@@ -9,6 +9,7 @@ namespace Ces_Platform_Server_Side.Responses
         public Guid Id { set; get; }
         public DateOnly Date { get; set; }
         public TestKind Kind { get; set; }
+        public string FileUrl { get; set; } = string.Empty;
         public TestStatus Status { get; set; }
         public Guid TeacherId { set; get; }
         public Guid CourseId { set; get; }
@@ -21,6 +22,7 @@ namespace Ces_Platform_Server_Side.Responses
             {
                 Id = test.Id,
                 Kind = test.Kind,
+                FileUrl = test.FileUrl,
                 Status = test.Status,
                 Date = test.Date,
                 TeacherId  = test.TeacherId,

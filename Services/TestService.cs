@@ -5,11 +5,17 @@ using Ces_Platform_Server_Side.Interfaces;
 using Ces_Platform_Server_Side.Models;
 using Ces_Platform_Server_Side.Requests;
 using Ces_Platform_Server_Side.Responses;
+using Google.Apis.Upload;
 using System.Security.Claims;
 
 namespace Ces_Platform_Server_Side.Services
 {
-    public class TestService(ITestRepository repository, ILoggerWrapper<User> logger, IHttpContextAccessor accessor) : ITestService
+    public class TestService(ITestRepository repository,
+                             ILoggerWrapper<User> logger,
+                             IHttpContextAccessor accessor,
+                             IDriveRepository driveRepository,
+                             IConfiguration configuration,
+                             AppDbContext dbContext) : ITestService
     {
         public async Task<TestResponse> CreateApprovedTest(CreateTestRequest request, CancellationToken ct = default)
         {
@@ -18,7 +24,12 @@ namespace Ces_Platform_Server_Side.Services
             var username = principal!.FindFirstValue(ClaimTypes.GivenName);
             var userRole = Enum.Parse<UserRole>(principal!.FindFirstValue(ClaimTypes.Role)!);
 
-            Test test = Test.Create(request, username!);
+            var (status, fileId) = await driveRepository.UploadToDrive(request.File, GetFolderId(configuration));
+
+            if(status != UploadStatus.Completed)
+                throw new InvalidOperationException("Error Error occured while uploading the test file");
+
+            Test test = Test.Create(request, GetFileUrl(configuration, fileId), username!);
 
             test.Status = TestStatus.Approved;
 
@@ -36,7 +47,12 @@ namespace Ces_Platform_Server_Side.Services
             var username = "طالب";
             var userRole = UserRole.Manager;
 
-            Test test = Test.Create(request, username!);
+            var (status, fileId) = await driveRepository.UploadToDrive(request.File, GetFolderId(configuration));
+
+            if(status != UploadStatus.Completed)
+                throw new InvalidOperationException("Error occured while uploading the test file");
+
+            Test test = Test.Create(request, GetFileUrl(configuration, fileId), username!);
 
             if (!await repository.AddTestAsync(test, ct))
                 throw new InvalidOperationException("Error occured while adding the test");
@@ -58,9 +74,19 @@ namespace Ces_Platform_Server_Side.Services
             if (test is null) 
                 throw new BusinessRuleException("test not found", StatusCodes.Status404NotFound);
 
-            if (!await repository.DeleteTestAsync(test, ct)) 
-                throw new InvalidOperationException("Error occurd while deleting the Test");
+            var fileId = test.FileUrl.Split("id=").ElementAtOrDefault(1)??"";
+            
+            using (var transaction = await dbContext.Database.BeginTransactionAsync(ct))
+            {
 
+                if (!await repository.DeleteTestAsync(test, ct)) 
+                    throw new InvalidOperationException("Error occurd while deleting the Test");
+
+                if(!driveRepository.DeleteFromDrive(fileId))
+                    throw new InvalidOperationException("Error occurd while deleting the TestFile");
+
+                 transaction.Commit();
+            }
             logger.LogInformation($"تم حذف نموذج اختبار لمادة: {test!.Course.Name} تاريخ النموذج: {test.Date} بواسطة: {username} في تاريخ: {DateTimeOffset.UtcNow} الحاله: {test.Status}", userRole);
 
         }
@@ -147,5 +173,9 @@ namespace Ces_Platform_Server_Side.Services
         }
 
         public async Task<List<int>> GetExistingYears(CancellationToken ct = default) => await repository.GetExistingYears(ct);
+
+        private static string GetFolderId(IConfiguration configuration) => configuration["Google:Folders:Tests"]??"";
+
+        private static string GetFileUrl(IConfiguration configuration,string fileId) => configuration["Google:UserContentPath"] + fileId??"";
     }
 }
