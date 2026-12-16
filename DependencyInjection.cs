@@ -15,6 +15,9 @@ using Ces_Platform_Server_Side.Enums;
 using Ces_Platform_Server_Side.Extensions;
 using Ces_Platform_Server_Side.Services.Hosted;
 using Microsoft.AspNetCore.DataProtection;
+using Google.Apis.Auth.OAuth2;
+using Google.Apis.Drive.v3;
+using Google.Apis.Services;
 
 namespace Ces_Platform_Server_Side;
 
@@ -37,7 +40,7 @@ public static class DependencyInjection
                 .AddCaching()
                 .AddHttpContextAccessor()
                 .AddDataEncryption()
-                .AddBusinessServices();
+                .AddBusinessServices(configuration);
 
         return services;
     }
@@ -184,7 +187,7 @@ public static class DependencyInjection
         return services;
     }
 
-    public static IServiceCollection AddBusinessServices(this IServiceCollection services)
+    public static IServiceCollection AddBusinessServices(this IServiceCollection services,IConfiguration configuration)
     {
         
         services.AddScoped<IUserRepository,UserRepository>();
@@ -218,6 +221,24 @@ public static class DependencyInjection
         services.AddScoped(typeof(ILoggerWrapper<>), typeof(LoggerWrapper<>));
 
         services.AddHostedService<CachingDeactivatedUsersHostedService>();
+
+        services.AddScoped<IDriveRepository,DriveRepository>();
+        services.AddSingleton(sp =>
+        {
+            var credential = CredentialFactory.FromJsonParameters<UserCredential>(new()
+            {
+                Type = configuration["Google:Type"],
+                ClientId = configuration["Google:ClientId"],
+                ClientSecret = configuration["Google:ClientSecret"],
+                RefreshToken = configuration["Google:RefreshToken"]
+            });
+
+            return new DriveService(new BaseClientService.Initializer
+            {
+                HttpClientInitializer = credential,
+                ApplicationName = "Ces-Platform-Server-Side"
+            });
+        });
 
         return services;
     }

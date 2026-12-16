@@ -17,7 +17,7 @@ namespace Ces_Platform_Server_Side.Controllers
     public class TestControllers(ITestService service):ControllerBase
     {
         [HttpPost("approved")]
-        [Consumes("application/json")]
+        [Consumes("multipart/form-data")]
         [ProducesResponseType<TeacherResponse>(StatusCodes.Status201Created)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -27,7 +27,7 @@ namespace Ces_Platform_Server_Side.Controllers
         [EndpointDescription("Create approved test")]
         [Authorize(Policy = "Manager/Admin")]
 
-        public async Task<ActionResult<TestResponse>> CreateApprovedTest([FromBody] CreateTestRequest request, CancellationToken ct = default)
+        public async Task<ActionResult<TestResponse>> CreateApprovedTest(CreateTestRequest request, CancellationToken ct = default)
         {
             var testResponse = await service.CreateApprovedTest(request, ct);
 
@@ -35,8 +35,8 @@ namespace Ces_Platform_Server_Side.Controllers
         }
 
         [HttpPost]
-        [Consumes("application/json")]
-        [ProducesResponseType<TeacherResponse>(StatusCodes.Status201Created)]
+        [Consumes("multipart/form-data")]
+        [ProducesResponseType<TestResponse>(StatusCodes.Status201Created)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
@@ -44,7 +44,7 @@ namespace Ces_Platform_Server_Side.Controllers
         [EndpointSummary("Create pending test")]
         [EndpointDescription("Create pending test")]
 
-        public async Task<ActionResult<TestResponse>> CreatePendingTest([FromBody] CreateTestRequest request, CancellationToken ct = default)
+        public async Task<ActionResult<TestResponse>> CreatePendingTest(CreateTestRequest request, CancellationToken ct = default)
         {
             var testResponse = await service.CreatePendingTest(request, ct);
 
