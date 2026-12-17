@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 [Route("api/v{version:apiVersion}/dashboard")]
 [ApiVersion("1.0")]
 [Tags("Dashboard")]
-[Authorize("Admin")]
+[Authorize("Manager/Admin")]
 public class DashboardController : ControllerBase
 {
     [HttpGet]
@@ -26,15 +26,27 @@ public class DashboardController : ControllerBase
     [EndpointDescription("Get dashboard status")]
     public async Task<DashboardResponse> GetDashboardStatus(AppDbContext context, ILogService logService) 
     {    
-        return new()
+        var now = DateTimeOffset.UtcNow;
+        var lastYear = new DateTime(now.Year,now.Month,1).AddMonths(-11);
+        
+        var dashboardResponse = new DashboardResponse()
         {
-            UsersCount = await context.Users.CountAsync(),
             TeachersCount = await context.Teachers.CountAsync(),
             ApprovedTestsCount = await context.Tests.Where(t => t.Status == TestStatus.Approved).CountAsync(),
             PendingTestsCount = await context.Tests.Where(t => t.Status == TestStatus.Pending).CountAsync(),
             NotesCount = await context.Notes.CountAsync(),
             StudentInfoCount = await context.StudentInfos.CountAsync(),
-            DashboardLogs = await logService.GetLastFiveLogs(User)
+            DashboardLogs = await logService.GetLastFiveLogs(User),
+            DashboardTests = await context.Tests
+            .Where(t => t.CreatedAtUtc >= lastYear)
+            .GroupBy(t => t.CreatedAtUtc.Month)
+            .Select(tg => new DashboardTestResponse{ Month = tg.Key, TestsCount = tg.Count()})
+            .ToListAsync()
         };
+
+        if(Enum.Parse<UserRole>(User.FindFirstValue(ClaimTypes.Role)!) == UserRole.Admin)
+            dashboardResponse.UsersCount = await context.Users.CountAsync();
+
+        return dashboardResponse;
     }
 }

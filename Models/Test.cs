@@ -7,9 +7,9 @@ public class Test:AuditableEntity
 {
 
     public TestStatus Status { get; set; } = TestStatus.Pending;
-    //public IFormFile? File { get; set; }
     public DateOnly Date { get; set; }
     public TestKind Kind { get; set; }
+    public string FileUrl { get; set; } = string.Empty;
     //fks
     public Guid TeacherId { get; set; }
     public Guid CourseId { get; set; }
@@ -19,25 +19,25 @@ public class Test:AuditableEntity
    
     private Test() { }
 
-    public Test( DateOnly date, TestKind kind, Guid teacherId, Guid courseId, string CreatedBy):base(CreatedBy)
+    public Test( DateOnly date, TestKind kind,string fileUrl, Guid teacherId, Guid courseId, string CreatedBy) : base(CreatedBy)
     {
         Date = date;
         Kind = kind;
         TeacherId = teacherId;
         CourseId = courseId;
-        //File = file;
+        FileUrl = fileUrl;
     }
-    public static Test  Create(CreateTestRequest request,string CreatedBy)
+    public static Test Create(CreateTestRequest request, string fileUrl, string CreatedBy)
     {
-        return new Test(request.TestDate,request.kind,request.TeacherId,request.CourseId,CreatedBy);
+        return new Test(request.TestDate,request.kind,fileUrl,request.TeacherId,request.CourseId,CreatedBy);
     }
 
     public  void Assign(UpdateTestRequest request,string lastModifiedBy)
     {
         LastModifiedBy = lastModifiedBy;
         LastModifiedAtUtc = DateTime.UtcNow;
-        TeacherId = request.TeacherId == default(Guid) ? TeacherId:request.TeacherId;
-        CourseId = request.CourseId == default(Guid) ? CourseId : request.CourseId;
+        TeacherId = request.TeacherId;
+        CourseId = request.CourseId;
         Date = request.TestDate;
         Kind = request.Kind;
     }

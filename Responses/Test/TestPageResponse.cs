@@ -14,6 +14,7 @@ namespace Ces_Platform_Server_Side.Responses
         public string TeacherName { set; get; } = string.Empty;
         public DateOnly Date { get; set; }
         public TestKind Kind { get; set; }
+        public string FileUrl { get; set; } = string.Empty;
         
 
         public static TestPageResponse FromModel(Test test)
@@ -25,6 +26,7 @@ namespace Ces_Platform_Server_Side.Responses
                 CourseName = test.Course.Name,
                 TeacherName = test.Teacher.Name,
                 Kind = test.Kind,
+                FileUrl = test.FileUrl,
                 Date = test.Date,
                 TeacherId  = test.TeacherId,
                 CourseId = test.CourseId,

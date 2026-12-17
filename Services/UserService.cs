@@ -5,9 +5,13 @@ using Ces_Platform_Server_Side.Models;
 using Ces_Platform_Server_Side.Requests;
 using System.Security.Claims;
 using Ces_Platform_Server_Side.Enums;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.AspNetCore.DataProtection;
 
-public class UserService(IUserRepository repository, ILoggerWrapper<User> logger, IHttpContextAccessor accessor) : IUserService 
+public class UserService(IUserRepository repository, ILoggerWrapper<User> logger, IHttpContextAccessor accessor,IMemoryCache cache, IDataProtectionProvider protectionProvider) : IUserService 
 {
+    private readonly IDataProtector protector = protectionProvider.CreateProtector("User.Protection");
+
     public async Task<UserResponse> CreateUser(CreateUserRequest request, CancellationToken ct = default)
     {
         var principal = accessor.HttpContext!.User;
@@ -17,13 +21,23 @@ public class UserService(IUserRepository repository, ILoggerWrapper<User> logger
 
         var newUser =  User.Create(request,username!);
 
+        newUser.Password = protector.Protect(newUser.Password);
+
             if(!await repository.AddUserAsync(newUser, ct))
             {
 
                 throw new InvalidOperationException("Error occured while adding the new user");
             }        
-            
-        logger.LogInformation($"Create new user {newUser.Id} by {username} at {newUser.CreatedAtUtc}",userRole);
+
+        var users = cache.Get<Dictionary<Guid,bool>>($"users-activations");
+
+        if(users != null)
+        {
+            users.Add(newUser.Id,newUser.IsActive);
+        }
+
+        logger.LogInformation($"تم انشاء مستخدم جديد باسم: {newUser.Name} بواسطة: {username} في تاريخ: {newUser.CreatedAtUtc}",userRole);
+
 
         return UserResponse.FromModel(newUser);
     } 
@@ -53,8 +67,8 @@ public class UserService(IUserRepository repository, ILoggerWrapper<User> logger
 
             throw new InvalidOperationException("Error occured while updating the user");
         }
-        
-        logger.LogInformation($"updated user {user.Id} by {username} at {user.LastModifiedAtUtc}",userRole);
+
+        logger.LogInformation($"تم تعديل المستخدم: {user.Name} بواسطة: {user.LastModifiedBy} في تاريخ: {user.LastModifiedAtUtc}",userRole);
     } 
 
     public async Task<PagedResult<UserPageResponse>> GetPagedUsers(UserFilter? filter, CancellationToken ct = default)
@@ -114,7 +128,15 @@ public class UserService(IUserRepository repository, ILoggerWrapper<User> logger
             throw new InvalidOperationException("Error occurd while deleting the user");
         }
 
-        logger.LogInformation($"deleted user {user.Id} by {username} at {user.CreatedAtUtc}",userRole);
+        var users = cache.Get<Dictionary<Guid,bool>>($"users-activations");
+
+        if(users != null)
+        {
+            users.Remove(user.Id);
+        }
+        
+
+        logger.LogInformation($"تم حذف المستخدم: {user.Name} بواسطة: {username} في تاريخ: {DateTimeOffset.UtcNow}",userRole);
     }
 
     public async Task UpdateUserActivation(Guid userId, UpdateUserActivationRequest request, CancellationToken ct = default)
@@ -139,12 +161,14 @@ public class UserService(IUserRepository repository, ILoggerWrapper<User> logger
         user.LastModifiedBy = username!;
         user.LastModifiedAtUtc = DateTimeOffset.UtcNow;
         
-        if(!await repository.UpdateUserAsync(ct))
-        {
-            
+        if(!await repository.UpdateUserAsync(ct))   
             throw new InvalidOperationException("Error occured while updating the user activation");
-        }
 
-        logger.LogInformation($"updated user {user.Id} activation by {username} at {user.LastModifiedAtUtc}",userRole);
+            var users = cache.Get<Dictionary<Guid,bool>>($"users-activations");
+
+            if(users?[user.Id] != null)
+                users[user.Id] = user.IsActive;
+
+        logger.LogInformation($"تم {(user.IsActive?"تفعيل": "اطفاء" )} المستخدم: {user.Name}: بواسطة: {user.LastModifiedBy} في تاريخ: {user.LastModifiedAtUtc}",userRole);
     }
 }
