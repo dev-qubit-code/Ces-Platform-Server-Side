@@ -15,6 +15,11 @@ namespace Ces_Platform_Server_Side.Data.Configuration
             builder.Property(n => n.TeacherId).HasColumnType("UNIQUEIDENTIFIER");
             builder.Property(n => n.CourseId).HasColumnType("UNIQUEIDENTIFIER");
 
+            builder.Property(n => n.Status).HasConversion<string>().IsRequired();
+
+            builder.Property(n => n.FileId).HasMaxLength(50).IsRequired();
+            builder.Property(n => n.FileUrl).HasMaxLength(255).IsRequired();
+
             builder.HasOne(n => n.Teacher)
                 .WithMany(d => d.Notes);
             

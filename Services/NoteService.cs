@@ -5,19 +5,32 @@ using Ces_Platform_Server_Side.Interfaces;
 using Ces_Platform_Server_Side.Models;
 using Ces_Platform_Server_Side.Requests;
 using Ces_Platform_Server_Side.Responses;
+using Google.Apis.Upload;
 using System.Security.Claims;
 
 namespace Ces_Platform_Server_Side.Services
 {
-    public class NoteService(INoteRepository repository ,ILoggerWrapper<User> logger, IHttpContextAccessor accessor) : INoteService
+    public class NoteService(INoteRepository repository,
+                             ILoggerWrapper<User> logger,
+                             IHttpContextAccessor accessor,
+                             IDriveRepository driveRepository,
+                             IConfiguration configuration,
+                             AppDbContext dbContext) : INoteService
     {
         public async Task<NoteResponse> CreateNote(CreateNoteRequest request, CancellationToken ct = default)
         {
             var username = "طالب";
             var userRole = UserRole.Manager;
 
+            var (status, fileId) = await driveRepository.UploadToDrive(
+                request.File, 
+            GetFolderId(configuration));
 
-            Note CreatedNote = Note.Create(request, username!);
+            if(status != UploadStatus.Completed)
+                throw new InvalidOperationException("Error occured while uploading the test file");
+
+
+            Note CreatedNote = Note.Create(request, GetFileUrl(configuration,fileId), fileId, username!);
 
             if (!await repository.AddNoteAsync(CreatedNote, ct))
                 throw new InvalidOperationException("Error occured while adding the note");
@@ -36,16 +49,21 @@ namespace Ces_Platform_Server_Side.Services
             var username = principal!.FindFirstValue(ClaimTypes.GivenName);
             var userRole = Enum.Parse<UserRole>(principal!.FindFirstValue(ClaimTypes.Role)!);
 
-            var note = await repository.GetNoteByIdAsync(NoteId,ct);
+            var note = await repository.GetNoteByIdAsync(NoteId, ct) ?? throw new BusinessRuleException("note not found", StatusCodes.Status404NotFound);
 
-            if (note is null)
+            var fileId = note.FileId;
+
+            using (var transaction = await dbContext.Database.BeginTransactionAsync(ct))
             {
 
-                throw new BusinessRuleException("note not found", StatusCodes.Status404NotFound);
-            }
+                if (!await repository.DeleteNoteAsync(note, ct)) 
+                    throw new InvalidOperationException("Error occurd while deleting the Test");
 
-            if (!await repository.DeleteNoteAsync(note, ct))
-                throw new InvalidOperationException("Error occured while Delete the note");
+                if(!driveRepository.DeleteFromDrive(fileId))
+                    throw new InvalidOperationException("Error occurd while deleting the TestFile");
+
+                transaction.Commit();
+            }
             
             logger.LogInformation($"تم حذف ملزمه لمادة: {note!.Course.Name} تاريخ الملزمه: {note.Date} بواسطة: {username} في تاريخ: {DateTimeOffset.UtcNow}", userRole);
 
@@ -107,5 +125,8 @@ namespace Ces_Platform_Server_Side.Services
 
 
         }
+        
+        private static string GetFolderId(IConfiguration configuration) => configuration["Google:Folders:Notes"]??"";
+        private static string GetFileUrl(IConfiguration configuration,string fileId) => configuration["Google:UserContentPath"] + fileId??"";
     }
 }

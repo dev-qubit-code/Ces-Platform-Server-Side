@@ -17,7 +17,7 @@ namespace Ces_Platform_Server_Side.Controllers
     {
         [HttpGet("{Id:guid}")]
         [Consumes("application/json")]
-        [ProducesResponseType<TeacherResponse>(StatusCodes.Status201Created)]
+        [ProducesResponseType<NoteResponse>(StatusCodes.Status201Created)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
@@ -28,7 +28,7 @@ namespace Ces_Platform_Server_Side.Controllers
 
         [HttpPut("{Id:guid}")]
         [Consumes("application/json")]
-        [ProducesResponseType<TeacherResponse>(StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status201Created)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
@@ -42,8 +42,8 @@ namespace Ces_Platform_Server_Side.Controllers
         }
 
         [HttpPost]
-        [Consumes("application/json")]
-        [ProducesResponseType<TeacherResponse>(StatusCodes.Status201Created)]
+        [Consumes("multipart/form-data")]
+        [ProducesResponseType<NoteResponse>(StatusCodes.Status201Created)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
@@ -57,7 +57,7 @@ namespace Ces_Platform_Server_Side.Controllers
 
         [HttpDelete("{Id:guid}")]
         [Consumes("application/json")]
-        [ProducesResponseType<TeacherResponse>(StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status201Created)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]

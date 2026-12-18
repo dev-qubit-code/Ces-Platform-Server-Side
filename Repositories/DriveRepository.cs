@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Ces_Platform_Server_Side.Interfaces;
 using Google.Apis.Drive.v3;
 using Google.Apis.Upload;
@@ -18,11 +19,12 @@ public class DriveRepository(DriveService driveService) : IDriveRepository
             stream,
             file.ContentType);
 
-            var result = await request.UploadAsync();
+            var result = request.Upload();
 
             var fileId = request.ResponseBody?.Id??"";
 
-            await driveService.Permissions.Create(new() { Type = "anyone", Role = "reader" }, fileId).ExecuteAsync();
+            if(!string.IsNullOrWhiteSpace(fileId))
+                await driveService.Permissions.Create(new() { Type = "anyone", Role = "reader" }, fileId).ExecuteAsync();
 
             return (result.Status, fileId);
         }
