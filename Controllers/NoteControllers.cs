@@ -41,6 +41,36 @@ namespace Ces_Platform_Server_Side.Controllers
             return NoContent();
         }
 
+        [HttpPut("{noteId:guid}/status")]
+        [Authorize(Policy = "Manager/Admin")]
+        [Consumes("application/json")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
+        [EndpointName("UpdateNoteStatus")]
+        [EndpointSummary("update the note status")]
+        [EndpointDescription("update the note status using note id.")]
+        public async Task<ActionResult> UpdateNoteStatus(Guid noteId,UpdateNoteStatusRequest request, CancellationToken ct = default) 
+        {
+            await service.UpdateNoteStatus(noteId,request, ct);
+
+            return NoContent();
+        }
+
+        [HttpPost("approved")]
+        [Authorize(Policy = "Manager/Admin")]
+        [Consumes("multipart/form-data")]
+        [ProducesResponseType<NoteResponse>(StatusCodes.Status201Created)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
+        [EndpointName("CreateNoteApproved")]
+        [EndpointSummary("Post an approved Note")]
+        public async Task<ActionResult> CreateNoteApproved(CreateNoteRequest request, CancellationToken ct = default)
+        {
+            NoteResponse response = await service.CreateNoteApproved(request, ct);
+            return CreatedAtAction(nameof(GetNoteById), new { Id = response.Id }, response);
+        }
         [HttpPost]
         [Consumes("multipart/form-data")]
         [ProducesResponseType<NoteResponse>(StatusCodes.Status201Created)]
