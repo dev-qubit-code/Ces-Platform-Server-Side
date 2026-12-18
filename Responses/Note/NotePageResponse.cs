@@ -23,6 +23,7 @@ namespace Ces_Platform_Server_Side.Responses
                 TeacherName = note.Teacher.Name,
                 CourseName = note.Course.Name,
                 FileUrl = note.FileUrl,
+                Status = note.Status,
             };
 
         }

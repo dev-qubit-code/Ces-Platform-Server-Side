@@ -17,14 +17,40 @@ namespace Ces_Platform_Server_Side.Services
                              IConfiguration configuration,
                              AppDbContext dbContext) : INoteService
     {
+        public async Task<NoteResponse> CreateNoteApproved(CreateNoteRequest request, CancellationToken ct = default)
+        {
+            var principal = accessor.HttpContext!.User;
+
+            var username = principal!.FindFirstValue(ClaimTypes.GivenName);
+            var userRole = Enum.Parse<UserRole>(principal!.FindFirstValue(ClaimTypes.Role)!);
+
+            var (status, fileId) = await driveRepository.UploadToDrive(request.File, GetFolderId(configuration));
+
+            if(status != UploadStatus.Completed)
+                throw new InvalidOperationException("Error occured while uploading the test file");
+
+
+            Note createdNote = Note.Create(request, GetFileUrl(configuration,fileId), fileId, username!);
+
+            createdNote.Status = NoteStatus.Approved;
+
+            if (!await repository.AddNoteAsync(createdNote, ct))
+                throw new InvalidOperationException("Error occured while adding the note");
+
+            NoteResponse AddedNote = await GetNoteById(createdNote.Id, ct);
+
+            logger.LogInformation($"تم انشاء ملزمه لمادة: {createdNote!.Course.Name} تاريخ الملزمه: {createdNote.Date} بواسطة: {username} في تاريخ: {createdNote!.CreatedAtUtc}", userRole);
+
+
+            return AddedNote;
+        }
+       
         public async Task<NoteResponse> CreateNote(CreateNoteRequest request, CancellationToken ct = default)
         {
             var username = "طالب";
             var userRole = UserRole.Manager;
 
-            var (status, fileId) = await driveRepository.UploadToDrive(
-                request.File, 
-            GetFolderId(configuration));
+            var (status, fileId) = await driveRepository.UploadToDrive(request.File, GetFolderId(configuration));
 
             if(status != UploadStatus.Completed)
                 throw new InvalidOperationException("Error occured while uploading the test file");
@@ -42,6 +68,7 @@ namespace Ces_Platform_Server_Side.Services
 
             return AddedNote;
         }
+       
         public async Task DeleteNote(Guid NoteId, CancellationToken ct = default)
         {
             var principal = accessor.HttpContext!.User;
@@ -125,7 +152,29 @@ namespace Ces_Platform_Server_Side.Services
 
 
         }
-        
+        public async Task UpdateNoteStatus(Guid noteId, UpdateNoteStatusRequest request, CancellationToken ct = default)
+        {
+            var principal = accessor.HttpContext!.User;
+
+            var username = principal!.FindFirstValue(ClaimTypes.GivenName);
+            var userRole = Enum.Parse<UserRole>(principal!.FindFirstValue(ClaimTypes.Role)!);
+
+            var note = await repository.GetNoteByIdAsync(noteId, ct) ?? throw new BusinessRuleException("Note not found", StatusCodes.Status404NotFound);
+
+            if(note is null)
+                throw new BusinessRuleException("note not found", StatusCodes.Status404NotFound);
+
+            if (note.Status == request.Status)
+                return;
+
+            note.Status = request.Status;
+
+            if (!await repository.UpdateNoteAsync(ct))
+                throw new InvalidOperationException("Error occured while updating the note activation");
+
+            logger.LogInformation($"تم تعديل حالة نموذج الاختبار لمادة: {note!.Course.Name} تاريخ النموذج: {note.Date} بواسطة: {username} في تاريخ: {note!.LastModifiedAtUtc} الحاله: {note.Status}", userRole);
+
+        }
         private static string GetFolderId(IConfiguration configuration) => configuration["Google:Folders:Notes"]??"";
         private static string GetFileUrl(IConfiguration configuration,string fileId) => configuration["Google:UserContentPath"] + fileId??"";
     }
