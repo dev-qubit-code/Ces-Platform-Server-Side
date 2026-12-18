@@ -6,8 +6,7 @@
         public Guid CourseId { set; get; }  
         public Guid TeacherId { set; get; }
         public DateOnly Date { get; set; }  
-        
-        //public IFormFile NoteFile{ set; get; }
+        public required IFormFile File{ set; get; }
 
 
     }

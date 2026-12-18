@@ -10,7 +10,7 @@ namespace Ces_Platform_Server_Side.Responses
         public DateOnly Date { set; get; }
         public Guid TeacherId { set; get; }
         public Guid CourseId { set; get; }
-       // public IFormFile NoteFile { set; get; }
+        public string FileUrl { get; set; } = string.Empty;
         
         public static NoteResponse FromModel(Note note)
         {
@@ -21,7 +21,7 @@ namespace Ces_Platform_Server_Side.Responses
                 Date = note.Date,
                 TeacherId  = note.Teacher.Id ,
                 CourseId = note.Course.Id,
-                //NoteFile = note.File
+                FileUrl = note.FileUrl,
             };
             
         }

@@ -17,7 +17,7 @@ namespace Ces_Platform_Server_Side.Repositories
         public async Task<bool> DeleteNoteAsync(Note note, CancellationToken ct = default)
         {
             context.Notes.Remove(note);
-            return await context.SaveChangesAsync() > 0;
+            return await context.SaveChangesAsync(ct) > 0;
         }
         public async Task<Note?> GetNoteByIdAsync(Guid NoteId, CancellationToken ct = default)
         {
@@ -63,6 +63,8 @@ namespace Ces_Platform_Server_Side.Repositories
                               Date = n.Date,
                               CourseName = n.Course.Name,
                               TeacherName = n.Teacher.Name,
+                              Status = n.Status,
+                              FileUrl = n.FileUrl
                           }).ToListAsync(ct);
 
             return (CountOfAllItems, PageItem);
