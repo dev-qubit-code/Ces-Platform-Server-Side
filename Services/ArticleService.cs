@@ -21,13 +21,9 @@ public class ArticleService(IArticleRepository repository,ILoggerWrapper<Teacher
         var article =  Article.Create(request,username!);
 
         if(!await repository.AddArticleAsync(article, ct))
-        {
-            logger.LogError($"Error occured while adding a new article {article.Id} by {username} at {DateTime.Now}", userRole);
-            
             throw new InvalidOperationException("Error occured while adding the article");
-        }
 
-        logger.LogInformation($"Create new article {article.Id} by {username} at {article.CreatedAtUtc}",userRole);
+        logger.LogInformation($"تم انشاء مقال جديد بعنوان: {article!.Title} بواسطة: {username} في تاريخ: {article!.CreatedAtUtc}", userRole);
 
         return ArticleResponse.FromModel(article);
     } 
@@ -42,11 +38,7 @@ public class ArticleService(IArticleRepository repository,ILoggerWrapper<Teacher
         var article = await repository.GetArticleByIdAsync(articleId);
 
         if(article is null)
-        {
-            logger.LogWarning($"article {articleId} not found at {DateTime.Now} requested by {username}",userRole);
-            
             throw new BusinessRuleException("Article not found",StatusCodes.Status404NotFound);
-        }
 
         if(article.IsEqual(request))
             return;
@@ -54,13 +46,9 @@ public class ArticleService(IArticleRepository repository,ILoggerWrapper<Teacher
         article.Assign(request,username!);
  
         if(!await repository.UpdateArticleAsync(ct))
-        {
-            logger.LogError($"Error occured while updating the article {article.Id} at {DateTime.Now} by {username}",userRole);
-
             throw new InvalidOperationException("Error occured while updating the article");
-        }
 
-        logger.LogInformation($"updated article {article.Id} by {username} at {article.LastModifiedAtUtc}",userRole);
+        logger.LogInformation($"تم تعديل المقال بعنوان: {article!.Title} بواسطة: {username} في تاريخ: {article!.LastModifiedAtUtc}", userRole);
 
     } 
 
@@ -89,16 +77,11 @@ public class ArticleService(IArticleRepository repository,ILoggerWrapper<Teacher
     }
     public async Task<ArticleResponse> GetArticleById(Guid articleId,CancellationToken ct)
     {
-        var principal = accessor.HttpContext!.User;
-
-        var username = principal!.FindFirstValue(ClaimTypes.GivenName);
-        var userRole = Enum.Parse<UserRole>(principal!.FindFirstValue(ClaimTypes.Role)!);
 
         var article = await repository.GetArticleByIdAsync(articleId);
 
         if(article is null)
         {
-            logger.LogWarning($"article {articleId} not found at {DateTime.Now} requested by {username}",userRole);
             
             throw new BusinessRuleException("Article not found",StatusCodes.Status404NotFound);
         }
@@ -117,14 +100,12 @@ public class ArticleService(IArticleRepository repository,ILoggerWrapper<Teacher
 
         if(article is null)
         {
-            logger.LogWarning($"article {articleId} not found at {DateTime.Now} requested by {username}",userRole);
             
             throw new BusinessRuleException("Article not found",StatusCodes.Status404NotFound);
         } 
 
         if(!await repository.DeleteArticleAsync(article, ct))
         {
-            logger.LogError($"Error occured while deleting the article {article.Id} at {DateTime.Now} by {username}",userRole);  
             
             throw new InvalidOperationException("Error occurd while deleting the article");
         } 

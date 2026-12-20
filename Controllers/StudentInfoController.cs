@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Ces_Platform_Server_Side.Interfaces;
 using Ces_Platform_Server_Side.Requests;
 using Ces_Platform_Server_Side.Responses;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
@@ -26,6 +27,7 @@ public class StudentInfoController(IStudentInfoService studentInfoService) : Con
     } 
 
     [HttpPut("{studentInfoId:guid}")]
+    [Authorize("Manager/Admin")]
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -65,7 +67,7 @@ public class StudentInfoController(IStudentInfoService studentInfoService) : Con
     [EndpointName("GetStudentInfoPage")]
     [EndpointSummary("Get a page of studentInfos")]
     [EndpointDescription("Get the page studentInfos")]
-    public async Task<ActionResult<PagedResult<StudentInfoResponse>>> GetStudentInfoPage([FromQuery]StudentInfoFilter? filter,CancellationToken ct = default) 
+    public async Task<ActionResult<PagedResult<StudentInfoResponse>>> GetStudentInfoPage([FromQuery]StudentInfoFilter filter,CancellationToken ct = default) 
     {
         var studentInfosPageResponse = await studentInfoService.GetPagedStudentInfos(filter,ct);
 
@@ -73,6 +75,7 @@ public class StudentInfoController(IStudentInfoService studentInfoService) : Con
     }
 
     [HttpDelete("{studentInfoId}")]
+    [Authorize("Manager/Admin")]
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -85,5 +88,18 @@ public class StudentInfoController(IStudentInfoService studentInfoService) : Con
         await studentInfoService.DeleteStudentInfo(studentInfoId, ct);
 
         return NoContent();
+    }
+
+    // skills endpoints
+    [HttpGet("skills")]
+    [Consumes("application/json")]
+    [ProducesResponseType<List<SkillResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
+    [EndpointName("GetAllSkill")]
+    [EndpointSummary("Get all skills")]
+    [EndpointDescription("Get all skills")]
+    public async Task<List<SkillResponse>> GetAllSkill() 
+    {
+        return await studentInfoService.GetAllSkills();
     }
 }

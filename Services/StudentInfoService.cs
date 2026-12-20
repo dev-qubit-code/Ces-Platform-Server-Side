@@ -3,16 +3,21 @@ using Ces_Platform_Server_Side.Responses;
 using Ces_Platform_Server_Side.Exceptions;
 using Ces_Platform_Server_Side.Models;
 using Ces_Platform_Server_Side.Requests;
+using Ces_Platform_Server_Side.Enums;
 
-public class StudentInfoService(IStudentInfoRepository repository) : IStudentInfoService 
+public class StudentInfoService(IStudentInfoRepository repository, ILoggerWrapper<Teacher> logger) : IStudentInfoService 
 {
     public async Task<StudentInfoResponse> CreateStudentInfo(CreateStudentInfoRequest request, CancellationToken ct = default)
     {        
-        var newStudentInfo =  StudentInfo.Create(request,"testName");
+        // logging userRole is manager and userName is Anonymous as default if there is no authorization 
+        var username = "طالب";
+        var userRole = UserRole.Manager;
+        
+        var newStudentInfo =  StudentInfo.Create(request,username);
 
-        newStudentInfo.Sources = request.Sources.Select(s => Source.Create(s,"testName")).ToList();
+        newStudentInfo.Sources = request.Sources.Select(s => Source.Create(s,username)).ToList();
 
-        var skills = request.Skills.Select(s => Skill.Create(s,"testName"));
+        var skills = request.Skills.Select(s => Skill.Create(s,username));
 
         // adding the new skills from the request to the skills table 
         
@@ -27,8 +32,13 @@ public class StudentInfoService(IStudentInfoRepository repository) : IStudentInf
             newStudentInfo.StudentInfoSkills.AddRange(oldSkills.Select(s => new StudentInfoSkill(){SkillId = s.Id}));
 
         if(!await repository.AddStudentInfoAsync(newStudentInfo,ct))
-            throw new InvalidOperationException("Error occured while adding the studentInfo");
+        {
 
+            throw new InvalidOperationException("Error occured while adding the studentInfo");
+        }
+
+        logger.LogInformation($"تم انشاء ملف اعمال الطالب باسم: {newStudentInfo.Name} بواسطة: {username} في تاريخ: {newStudentInfo.CreatedAtUtc}",userRole);
+        
         var studentInfo = await repository.GetStudentInfoByIdAsync(newStudentInfo.Id);
 
         return StudentInfoResponse.FromModel(studentInfo!);
@@ -36,21 +46,31 @@ public class StudentInfoService(IStudentInfoRepository repository) : IStudentInf
     
     public async Task UpdateStudentInfo(Guid studentInfoId,UpdateStudentInfoRequest request, CancellationToken ct = default)
     {   
+        // logging userRole is manager and userName is Anonymous as default if there is no authorization 
+        var username = "طالب";
+        var userRole = UserRole.Manager;
+
         var studentInfo = await repository.GetStudentInfoByIdAsync(studentInfoId);
 
+
+
+
         if(studentInfo is null)
+        {
+            
             throw new BusinessRuleException("StudentInfo not found",StatusCodes.Status404NotFound);
+        }
 
         if(studentInfo.IsEqual(request))
             return;
-        studentInfo.Assign(request,"testName");
+        studentInfo.Assign(request,username);
 
         // update the sources list 
         studentInfo.Sources.Clear();
-        studentInfo.Sources = request.Sources.DistinctBy(s => new { s.Name,s.Url }).Select(s => Source.Create(s,"testName")).ToList();
+        studentInfo.Sources = request.Sources.DistinctBy(s => new { s.Name,s.Url }).Select(s => Source.Create(s,username)).ToList();
         
 
-        var requestSkills = request.Skills.Select(s => Skill.Create(s,"testName"));
+        var requestSkills = request.Skills.Select(s => Skill.Create(s,username));
 
         // seperate the new skills from the duplicate ones
             var oldSkills = await repository.GetOldSkills(request.Skills,ct);
@@ -62,16 +82,19 @@ public class StudentInfoService(IStudentInfoRepository repository) : IStudentInf
 
  
         if(!await repository.UpdateStudentInfoAsync(ct))
+        {
+            
             throw new InvalidOperationException("Error occured while updating the studentInfo");
+        }
+
+        logger.LogInformation($"تم تعديل ملف اعمال الطالب باسم: {studentInfo.Name} بواسطة: {username} في تاريخ: {studentInfo.CreatedAtUtc}",userRole);
     } 
 
-    public async Task<PagedResult<StudentInfoPageResponse>> GetPagedStudentInfos(StudentInfoFilter? filter, CancellationToken ct = default)
+    public async Task<PagedResult<StudentInfoPageResponse>> GetPagedStudentInfos(StudentInfoFilter filter, CancellationToken ct = default)
     {
          
         
         (int totalCount,var studentInfos) = await repository.GetStudentInfosPageAsync(filter, ct);
-
-        filter ??= new();
 
         if(studentInfos is null || !studentInfos.Any()) 
             return PagedResult<StudentInfoPageResponse>.Create(
@@ -81,7 +104,7 @@ public class StudentInfoService(IStudentInfoRepository repository) : IStudentInf
             filter.PageSize);
 
         var pagedResult = PagedResult<StudentInfoPageResponse>.Create(
-            StudentInfoPageResponse.FromModels(studentInfos),
+            studentInfos,
             totalCount,
             filter.Page,
             filter.PageSize);
@@ -90,20 +113,46 @@ public class StudentInfoService(IStudentInfoRepository repository) : IStudentInf
     }
     public async Task<StudentInfoResponse> GetStudentInfoById(Guid studentInfoId,CancellationToken ct)
     {
-        var studentInfo = await repository.GetStudentInfoByIdAsync(studentInfoId,ct) ?? throw new BusinessRuleException("StudentInfo not found",StatusCodes.Status404NotFound); 
+        var studentInfo = await repository.GetStudentInfoByIdAsync(studentInfoId);
 
+
+
+
+        if(studentInfo is null)
+        {
+            
+            throw new BusinessRuleException("StudentInfo not found",StatusCodes.Status404NotFound);
+        }
         return StudentInfoResponse.FromModel(studentInfo);
     } 
 
     public async Task DeleteStudentInfo(Guid studentInfoId, CancellationToken ct = default)
     {
+        var username = "طالب";
+        var userRole = UserRole.Manager;
+
         var studentInfo = await repository.GetStudentInfoByIdAsync(studentInfoId);
 
+
+
+
         if(studentInfo is null)
+        {
+            
             throw new BusinessRuleException("StudentInfo not found",StatusCodes.Status404NotFound);
+        }
+
+
         
-        if(!await repository.DeleteStudentInfoAsync(studentInfo,ct)) 
+        if(!await repository.DeleteStudentInfoAsync(studentInfo,ct))
+        {
+    
             throw new InvalidOperationException("Error occurd while deleting the studentInfo");
+        }
+
+        logger.LogInformation($"تم حذف ملف اعمال الطالب باسم: {studentInfo.Name} بواسطة: {username} في تاريخ: {DateTimeOffset.UtcNow}",userRole);
     }
 
+    // skills services
+    public async Task<List<SkillResponse>> GetAllSkills() => await repository.GetAllSkills();
 }

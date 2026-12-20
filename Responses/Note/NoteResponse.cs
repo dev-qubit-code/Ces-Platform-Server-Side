@@ -1,4 +1,5 @@
-﻿using Ces_Platform_Server_Side.Models;
+﻿using Ces_Platform_Server_Side.Enums;
+using Ces_Platform_Server_Side.Models;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Ces_Platform_Server_Side.Responses
@@ -10,7 +11,8 @@ namespace Ces_Platform_Server_Side.Responses
         public DateOnly Date { set; get; }
         public Guid TeacherId { set; get; }
         public Guid CourseId { set; get; }
-       // public IFormFile NoteFile { set; get; }
+        public string FileUrl { get; set; } = string.Empty;
+        public NoteStatus Status { get; set; }
         
         public static NoteResponse FromModel(Note note)
         {
@@ -21,7 +23,8 @@ namespace Ces_Platform_Server_Side.Responses
                 Date = note.Date,
                 TeacherId  = note.Teacher.Id ,
                 CourseId = note.Course.Id,
-                //NoteFile = note.File
+                FileUrl = note.FileUrl,
+                Status = note.Status,
             };
             
         }

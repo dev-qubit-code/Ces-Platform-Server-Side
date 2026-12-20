@@ -6,13 +6,13 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Ces_Platform_Server_Side.Controllers;
 [ApiController]
-[Authorize("Manager/Admin")]
 [Route("api/v{version:apiVersion}/teachers")]
 [ApiVersion("1.0")]
 [Tags("Teachers")]
 public class TeacherController(ITeacherService teacherService) : ControllerBase
 {
     [HttpPost]
+    [Authorize("Manager/Admin")]
     [Consumes("application/json")]
     [ProducesResponseType<TeacherResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -29,6 +29,7 @@ public class TeacherController(ITeacherService teacherService) : ControllerBase
     } 
 
     [HttpPut("{teacherId:guid}")]
+    [Authorize("Manager/Admin")]
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -77,6 +78,7 @@ public class TeacherController(ITeacherService teacherService) : ControllerBase
     }
 
     [HttpDelete("{teacherId}")]
+    [Authorize("Manager/Admin")]
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

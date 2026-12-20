@@ -17,7 +17,7 @@ namespace Ces_Platform_Server_Side.Controllers
     public class TestControllers(ITestService service):ControllerBase
     {
         [HttpPost("approved")]
-        [Consumes("application/json")]
+        [Consumes("multipart/form-data")]
         [ProducesResponseType<TeacherResponse>(StatusCodes.Status201Created)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -27,7 +27,7 @@ namespace Ces_Platform_Server_Side.Controllers
         [EndpointDescription("Create approved test")]
         [Authorize(Policy = "Manager/Admin")]
 
-        public async Task<ActionResult<TestResponse>> CreateApprovedTest([FromBody] CreateTestRequest request, CancellationToken ct = default)
+        public async Task<ActionResult<TestResponse>> CreateApprovedTest(CreateTestRequest request, CancellationToken ct = default)
         {
             var testResponse = await service.CreateApprovedTest(request, ct);
 
@@ -35,8 +35,8 @@ namespace Ces_Platform_Server_Side.Controllers
         }
 
         [HttpPost]
-        [Consumes("application/json")]
-        [ProducesResponseType<TeacherResponse>(StatusCodes.Status201Created)]
+        [Consumes("multipart/form-data")]
+        [ProducesResponseType<TestResponse>(StatusCodes.Status201Created)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
@@ -44,7 +44,7 @@ namespace Ces_Platform_Server_Side.Controllers
         [EndpointSummary("Create pending test")]
         [EndpointDescription("Create pending test")]
 
-        public async Task<ActionResult<TestResponse>> CreatePendingTest([FromBody] CreateTestRequest request, CancellationToken ct = default)
+        public async Task<ActionResult<TestResponse>> CreatePendingTest(CreateTestRequest request, CancellationToken ct = default)
         {
             var testResponse = await service.CreatePendingTest(request, ct);
 
@@ -94,7 +94,7 @@ namespace Ces_Platform_Server_Side.Controllers
         [EndpointName("GetTestPage")]
         [EndpointSummary("Get a page of tests")]
         [EndpointDescription("Get the page tests")]
-        public async Task<ActionResult<PagedResult<TestResponse>>> GettestPage([FromQuery] TestFilter? filter, CancellationToken ct = default)
+        public async Task<ActionResult<PagedResult<TestPageResponse>>> GettestPage([FromQuery] TestFilter filter, CancellationToken ct = default)
         {
             var testsPageResponse = await service.GetPagedTests(filter, ct);
 
@@ -119,6 +119,7 @@ namespace Ces_Platform_Server_Side.Controllers
         }
 
         [HttpPut("{testId:guid}/status")]
+        [Authorize(Policy = "Manager/Admin")]
         [Consumes("application/json")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -132,6 +133,20 @@ namespace Ces_Platform_Server_Side.Controllers
             await service.UpdateTestStatus(testId,request, ct);
 
             return NoContent();
+        }
+
+        [HttpGet("years")]
+        [Consumes("application/json")]
+        [ProducesResponseType<List<int>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
+        [EndpointName("GetExistingYears")]
+        [EndpointSummary("Get existing years of tests")]
+        [EndpointDescription("Get existing years tests")]
+        public async Task<ActionResult<List<int>>> GetExistingYears(CancellationToken ct = default)
+        {
+            var existingYears = await service.GetExistingYears(ct);
+
+            return Ok(existingYears);
         }
     }
 }

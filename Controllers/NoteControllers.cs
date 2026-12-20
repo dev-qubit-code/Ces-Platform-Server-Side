@@ -17,7 +17,7 @@ namespace Ces_Platform_Server_Side.Controllers
     {
         [HttpGet("{Id:guid}")]
         [Consumes("application/json")]
-        [ProducesResponseType<TeacherResponse>(StatusCodes.Status201Created)]
+        [ProducesResponseType<NoteResponse>(StatusCodes.Status201Created)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
@@ -28,7 +28,7 @@ namespace Ces_Platform_Server_Side.Controllers
 
         [HttpPut("{Id:guid}")]
         [Consumes("application/json")]
-        [ProducesResponseType<TeacherResponse>(StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status201Created)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
@@ -41,17 +41,44 @@ namespace Ces_Platform_Server_Side.Controllers
             return NoContent();
         }
 
-        [HttpPost]
+        [HttpPut("{noteId:guid}/status")]
+        [Authorize(Policy = "Manager/Admin")]
         [Consumes("application/json")]
-        [ProducesResponseType<TeacherResponse>(StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
+        [EndpointName("UpdateNoteStatus")]
+        [EndpointSummary("update the note status")]
+        [EndpointDescription("update the note status using note id.")]
+        public async Task<ActionResult> UpdateNoteStatus(Guid noteId,UpdateNoteStatusRequest request, CancellationToken ct = default) 
+        {
+            await service.UpdateNoteStatus(noteId,request, ct);
+
+            return NoContent();
+        }
+
+        [HttpPost("approved")]
+        [Authorize(Policy = "Manager/Admin")]
+        [Consumes("multipart/form-data")]
+        [ProducesResponseType<NoteResponse>(StatusCodes.Status201Created)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
+        [EndpointName("CreateNoteApproved")]
+        [EndpointSummary("Post an approved Note")]
+        public async Task<ActionResult> CreateNoteApproved(CreateNoteRequest request, CancellationToken ct = default)
+        {
+            NoteResponse response = await service.CreateNoteApproved(request, ct);
+            return CreatedAtAction(nameof(GetNoteById), new { Id = response.Id }, response);
+        }
+        [HttpPost]
+        [Consumes("multipart/form-data")]
+        [ProducesResponseType<NoteResponse>(StatusCodes.Status201Created)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
         [EndpointName("CreateNote")]
         [EndpointSummary("Post a Note")]
-   
-
-        [Authorize(Policy = "Manager/Admin")]
         public async Task<ActionResult> CreateNote(CreateNoteRequest request, CancellationToken ct = default)
         {
             NoteResponse response = await service.CreateNote(request, ct);
@@ -60,7 +87,7 @@ namespace Ces_Platform_Server_Side.Controllers
 
         [HttpDelete("{Id:guid}")]
         [Consumes("application/json")]
-        [ProducesResponseType<TeacherResponse>(StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status201Created)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
@@ -76,15 +103,13 @@ namespace Ces_Platform_Server_Side.Controllers
 
         [HttpGet]
         [Consumes("application/json")]
-        [ProducesResponseType<TeacherResponse>(StatusCodes.Status201Created)]
+        [ProducesResponseType<NotePageResponse>(StatusCodes.Status200OK)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
         [EndpointName("GetNotesPage")]
         [EndpointSummary("Get Page Of Notes Using Filter")]
-        
-
-        public async Task<ActionResult> GetNotesPage([FromQuery] NoteFilter? filter, CancellationToken ct = default)
+        public async Task<ActionResult<NotePageResponse>> GetNotesPage([FromQuery]NoteFilter filter, CancellationToken ct = default)
         {
             PagedResult<NotePageResponse> Result = await service.GetPagedNotes(filter, ct);
             return Ok(Result);

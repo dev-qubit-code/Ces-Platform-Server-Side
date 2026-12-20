@@ -1,19 +1,29 @@
-﻿using Ces_Platform_Server_Side.FIlters.QueryFilters;
+﻿using Ces_Platform_Server_Side.Enums;
+using Ces_Platform_Server_Side.Exceptions;
+using Ces_Platform_Server_Side.FIlters.QueryFilters;
 using Ces_Platform_Server_Side.Interfaces;
 using Ces_Platform_Server_Side.Models;
 using Ces_Platform_Server_Side.Requests;
 using Ces_Platform_Server_Side.Responses;
-using Ces_Platform_Server_Side.Exceptions;
+using System.Security.Claims;
 
 namespace Ces_Platform_Server_Side.Services
 {
-    public class CourseService(ICourseRepository repo) : ICourseService
+    public class CourseService(ICourseRepository repo, ILoggerWrapper<Teacher> logger, IHttpContextAccessor accessor) : ICourseService
     {
         public async Task<CourseResponse> CreateCourse(CreateCourseRequest request, CancellationToken ct = default)
         {
-           Course course = Course.Create(request, "test Name"); //i think we should change test name from static to dinamic
+            var principal = accessor.HttpContext!.User;
+
+            var username = principal!.FindFirstValue(ClaimTypes.GivenName);
+            var userRole = Enum.Parse<UserRole>(principal!.FindFirstValue(ClaimTypes.Role)!);
+
+
+            Course course = Course.Create(request, username!);
             if (!await repo.AddCourseAsync(course, ct))
                 throw new InvalidOperationException("Error occured while adding the course");
+
+            logger.LogInformation($"تم انشاء مادة جديده باسم: {course!.Name} بواسطة: {username} في تاريخ: {course!.CreatedAtUtc}", userRole);
 
             return CourseResponse.FromModel(course);
             
@@ -21,20 +31,34 @@ namespace Ces_Platform_Server_Side.Services
 
         public async Task DeleteCourse(Guid CourseId, CancellationToken ct = default)
         {
-            bool sucess  = await repo.DeleteCourseAsync(CourseId, ct);
+            var principal = accessor.HttpContext!.User;
 
-            if (!sucess)
+            var username = principal!.FindFirstValue(ClaimTypes.GivenName);
+            var userRole = Enum.Parse<UserRole>(principal!.FindFirstValue(ClaimTypes.Role)!);
+
+            var course = await repo.GetCourseByIdAsync(CourseId, ct);
+
+            if (course is null)
+                throw new BusinessRuleException("cousrse not found", StatusCodes.Status404NotFound);
+
+
+            if (!await repo.DeleteCourseAsync(course, ct))
                 throw new InvalidOperationException("Error occurd while deleting the course");
+
+                logger.LogInformation($"تم حذف المادة باسم: {course!.Name} بواسطة: {username} في تاريخ: {DateTimeOffset.UtcNow}", userRole);
         }
 
         public async Task<CourseResponse> GetCourseById(Guid CourseId, CancellationToken ct)
         {
-            if (CourseId == default(Guid))
-                throw new BusinessRuleException("Id is null", StatusCodes.Status404NotFound);
           
             Course? course = await repo.GetCourseByIdAsync(CourseId, ct);
 
-            return course is null ? throw new BusinessRuleException("Course Not found",StatusCodes.Status404NotFound) : CourseResponse.FromModel(course);
+            if(course is null )
+            {
+                throw new BusinessRuleException("Course Not found", StatusCodes.Status404NotFound); 
+            }
+
+          return CourseResponse.FromModel(course);
         }
 
         public async Task<PagedResult<CoursePageResponse>> GetPagedCourses(CourseFilter? filter, CancellationToken ct = default)
@@ -58,6 +82,11 @@ namespace Ces_Platform_Server_Side.Services
 
         public async Task UpdateCourse(Guid CourseId, UpdateCourseRequest request, CancellationToken ct = default)
         {
+            var principal = accessor.HttpContext!.User;
+
+            var username = principal!.FindFirstValue(ClaimTypes.GivenName);
+            var userRole = Enum.Parse<UserRole>(principal!.FindFirstValue(ClaimTypes.Role)!);
+
             Course? course = await repo.GetCourseByIdAsync(CourseId);
 
             if (course is null)
@@ -66,10 +95,12 @@ namespace Ces_Platform_Server_Side.Services
             if (course.IsEqual(request))
                 return;
 
-            course.Assign(request, "testName");
+            course.Assign(request, username!);
 
             if (!await repo.UpdateCourseAsync(ct))
                 throw new InvalidOperationException("Error occured while updating the course");
+             
+            logger.LogInformation($"تم تعديل المادة باسم: {course!.Name} بواسطة: {username} في تاريخ: {course!.LastModifiedAtUtc}", userRole);
         }
     }
 }
