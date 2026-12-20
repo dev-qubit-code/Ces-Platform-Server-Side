@@ -79,6 +79,9 @@ namespace Ces_Platform_Server_Side.Repositories
             var teacherNameNormalized = filter.TeacherName.Trim().ToLower();
             var thisYear = DateTimeOffset.UtcNow.Year;
 
+            if(filter.Status != Enums.NoteStatus.None)
+                query = query.Where(n => n.Status == filter.Status);
+
             if(!string.IsNullOrWhiteSpace(courseNameNormalized))
                 query = query.Where(n => n.Course.Name.ToLower() == courseNameNormalized);
 
