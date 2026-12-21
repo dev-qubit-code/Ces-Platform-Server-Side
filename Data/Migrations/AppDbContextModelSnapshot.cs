@@ -129,6 +129,11 @@ namespace Ces_Platform_Server_Side.Data.Migrations
                         .HasMaxLength(15000)
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ThumbnailId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<string>("ThumbnailUrl")
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");

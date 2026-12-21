@@ -15,7 +15,7 @@ public class ArticleController(IArticleService articleService) : ControllerBase
 {
     [HttpPost]
     [Authorize("Admin")]
-    [Consumes("application/json")]
+    [Consumes("multipart/form-data")]
     [ProducesResponseType<ArticleResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -32,7 +32,7 @@ public class ArticleController(IArticleService articleService) : ControllerBase
 
     [HttpPut("{articleId:guid}")]
     [Authorize("Admin")]
-    [Consumes("application/json")]
+    [Consumes("multipart/form-data")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

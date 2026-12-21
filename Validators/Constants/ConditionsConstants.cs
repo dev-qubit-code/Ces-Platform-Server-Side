@@ -2,10 +2,10 @@ namespace Ces_Platform_Server_Side.Validators.Constants;
 
 public static class ConditionsConstants
 {
-    public static bool BeGenuineImage(IFormFile file)
+    public static bool BeGenuineImage(IFormFile? file)
     {
         
-        using var stream = file.OpenReadStream();
+        using var stream = file!.OpenReadStream();
         using var reader = new BinaryReader(stream);
         var headerBytes = reader.ReadBytes(12);
         
