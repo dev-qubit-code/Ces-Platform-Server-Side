@@ -6,10 +6,16 @@ using Ces_Platform_Server_Side.Requests;
 using Ces_Platform_Server_Side.FIlters.QueryFilters;
 using System.Security.Claims;
 using Ces_Platform_Server_Side.Enums;
+using Google.Apis.Upload;
 
 namespace Ces_Platform_Server_Side.Services;
 
-public class ArticleService(IArticleRepository repository,ILoggerWrapper<Teacher> logger,IHttpContextAccessor accessor) : IArticleService 
+public class ArticleService(IArticleRepository repository,
+                            ILoggerWrapper<Teacher> logger,
+                            IHttpContextAccessor accessor,
+                            IDriveRepository driveRepository,
+                            IConfiguration configuration,
+                            AppDbContext dbContext) : IArticleService 
 {
     public async Task<ArticleResponse> CreateArticle(CreateArticleRequest request, CancellationToken ct = default)
     {
@@ -18,7 +24,16 @@ public class ArticleService(IArticleRepository repository,ILoggerWrapper<Teacher
         var username = principal!.FindFirstValue(ClaimTypes.GivenName);
         var userRole = Enum.Parse<UserRole>(principal!.FindFirstValue(ClaimTypes.Role)!);
 
-        var article =  Article.Create(request,username!);
+        var folderId = GetFolderId(configuration);
+
+        var (status, fileId) = await driveRepository.UploadToDrive(request.Thumbnail, folderId);
+
+            if(status != UploadStatus.Completed)
+                throw new InvalidOperationException("Error occured while uploading the article thumbnail");
+
+        var thumbnailUrl = Common.GetFileUrl(configuration, fileId);
+
+        var article =  Article.Create(request, thumbnailUrl, fileId, username!);
 
         if(!await repository.AddArticleAsync(article, ct))
             throw new InvalidOperationException("Error occured while adding the article");
@@ -42,7 +57,12 @@ public class ArticleService(IArticleRepository repository,ILoggerWrapper<Teacher
 
         if(article.IsEqual(request))
             return;
-            
+
+        var status = await driveRepository.UpdateToDrive(request.Thumbnail!, article.ThumbnailId);
+        
+        if(status != UploadStatus.Completed)
+            throw new InvalidOperationException("Error occured while updating the article thumbnail");
+
         article.Assign(request,username!);
  
         if(!await repository.UpdateArticleAsync(ct))
@@ -96,21 +116,23 @@ public class ArticleService(IArticleRepository repository,ILoggerWrapper<Teacher
         var username = principal!.FindFirstValue(ClaimTypes.GivenName);
         var userRole = Enum.Parse<UserRole>(principal!.FindFirstValue(ClaimTypes.Role)!);
 
-        var article = await repository.GetArticleByIdAsync(articleId);
+        var article = await repository.GetArticleByIdAsync(articleId) ?? throw new BusinessRuleException("Article not found", StatusCodes.Status404NotFound);
 
-        if(article is null)
-        {
-            
-            throw new BusinessRuleException("Article not found",StatusCodes.Status404NotFound);
-        } 
+            using (var transaction = await dbContext.Database.BeginTransactionAsync(ct))
+            {
 
-        if(!await repository.DeleteArticleAsync(article, ct))
-        {
-            
-            throw new InvalidOperationException("Error occurd while deleting the article");
-        } 
+                if (!await repository.DeleteArticleAsync(article, ct))
+                    throw new InvalidOperationException("Error occurd while deleting the article");
+             
+                if(!driveRepository.DeleteFromDrive(article.ThumbnailId))
+                    throw new InvalidOperationException("Error occurd while deleting the TestFile");
+
+                transaction.Commit();
+            }
 
         logger.LogInformation($"deleted article {article.Id} by {username} at {DateTime.Now}",userRole);
     }
+
+    public static string GetFolderId(IConfiguration configuration) => configuration["Google:Folders:Articles"]??"";
 
 }
